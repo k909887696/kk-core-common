@@ -21,12 +21,55 @@ public class CronUtil {
      * 验证 Cron 表达式是否合法
      */
     public static boolean isValid(String cronExpression) {
-        try {
-            CronExpression.parse(cronExpression);
-            return true;
-        } catch (Exception e) {
-            return false;
+
+        CronExpression.parse(normalize(cronExpression));
+        return true;
+    }
+
+    /**
+     * 归一化 Cron 表达式
+     * 部分前端生成器用 0/N 表示"从0开始每N执行一次"，但 Spring 的 CronExpression 中
+     * 日、月字段的起始值是1，解析时会直接抛出 IllegalArgumentException（如 0 0 16 0/1 * ? ），
+     * 这里把日、月字段的 0/N 修正为语义等价的 1/N
+     *
+     * @param cronExpression Cron表达式
+     * @return 归一化后的表达式，格式不符时原样返回
+     */
+    private static String normalize(String cronExpression) {
+        if (cronExpression == null) {
+            return null;
         }
+        String[] parts = cronExpression.trim().split("\\s+");
+        // 6位: 秒 分 时 日 月 周
+        // 5位: 分 时 日 月 周
+        if (parts.length != 5 && parts.length != 6) {
+            return cronExpression;
+        }
+        int offset = parts.length == 6 ? 0 : -1;
+        parts[2 + offset] = fixZeroStartStep(parts[2 + offset]);
+        parts[3 + offset] = fixZeroStartStep(parts[3 + offset]);
+        return String.join(" ", parts);
+    }
+
+    /**
+     * 把起始步长 0/N 修正为 1/N（日、月字段没有0，两者语义等价）
+     *
+     * @param field 日或月字段的值，支持逗号分隔的多段
+     * @return 修正后的值
+     */
+    private static String fixZeroStartStep(String field) {
+        if (field == null || field.isEmpty()) {
+            return field;
+        }
+        String[] items = field.split(",", -1);
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < items.length; i++) {
+            if (i > 0) {
+                result.append(',');
+            }
+            result.append(items[i].matches("0/\\d+") ? "1" + items[i].substring(1) : items[i]);
+        }
+        return result.toString();
     }
 
     /**
@@ -41,7 +84,7 @@ public class CronUtil {
             return null;
         }
 
-        CronExpression cron = CronExpression.parse(cronExpression);
+        CronExpression cron = CronExpression.parse(normalize(cronExpression));
         // 注意：next() 返回的是 Optional<ZonedDateTime>
         return cron.next(fromTime.atZone(ZoneId.systemDefault()))
                 .toLocalDateTime();
@@ -118,7 +161,7 @@ public class CronUtil {
             return result;
         }
 
-        CronExpression cron = CronExpression.parse(cronExpression);
+        CronExpression cron = CronExpression.parse(normalize(cronExpression));
         LocalDateTime current = fromTime;
 
         for (int i = 0; i < count; i++) {
@@ -153,7 +196,7 @@ public class CronUtil {
             return "无效的Cron表达式";
         }
 
-        String[] parts = cronExpression.split("\\s+");
+        String[] parts = normalize(cronExpression).split("\\s+");
         if (parts.length != 5 && parts.length != 6) {
             return "Cron表达式格式不正确";
         }
@@ -287,6 +330,10 @@ public class CronUtil {
         }
         if (dayOfMonth.contains("W")) {
             return "每月最近工作日";
+        }
+        if (dayOfMonth.contains("/")) {
+            String[] step = dayOfMonth.split("/");
+            return "1".equals(step[1]) ? "每天" : "每" + step[1] + "天";
         }
         if (dayOfMonth.contains("-")) {
             return "每月" + dayOfMonth + "日";
