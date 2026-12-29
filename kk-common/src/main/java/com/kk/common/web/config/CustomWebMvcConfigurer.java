@@ -54,13 +54,21 @@ public class CustomWebMvcConfigurer implements WebMvcConfigurer {
     public  String interceptorNoLoginPattern;
 
     /**
+     * 不记录日志的url模式（ant风格，逗号分隔），为空表示全部记录
+     */
+    @Value("${log-exclude.url-patterns:}")
+    public  String logExcludeUrlPatterns;
+
+    /**
      * 添加拦截器
      * @param registry
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         //注册多个Interceptor  注意路径的写法
-        registry.addInterceptor( parameterInterceptor()).addPathPatterns(interceptorParameterPattern).order(0);
+        //命中 log-exclude.url-patterns 的接口不进入参数拦截器，即不记录请求日志
+        registry.addInterceptor( parameterInterceptor()).addPathPatterns(interceptorParameterPattern)
+                .excludePathPatterns(splitPatterns(logExcludeUrlPatterns)).order(0);
         //添加签名拦截器
         registry.addInterceptor( signatureInterceptor()).addPathPatterns(interceptorSignaturePattern).order(1);
         //sa-token 拦截器
@@ -94,6 +102,19 @@ public class CustomWebMvcConfigurer implements WebMvcConfigurer {
         WebMvcConfigurer.super.addInterceptors(registry);
     }
 
+
+    /**
+     * 逗号分隔的url模式转为数组，为空返回空数组表示不排除
+     */
+    private String[] splitPatterns(String patterns) {
+        if (patterns == null || patterns.trim().isEmpty()) {
+            return new String[0];
+        }
+        return Arrays.stream(patterns.split(","))
+                .map(String::trim)
+                .filter(item -> !item.isEmpty())
+                .toArray(String[]::new);
+    }
 
     @Bean(name = "parameterInterceptor")
     public ParameterInterceptor parameterInterceptor() {

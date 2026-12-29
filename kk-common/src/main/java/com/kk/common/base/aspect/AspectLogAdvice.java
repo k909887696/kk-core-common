@@ -7,6 +7,7 @@ import com.kk.common.utils.LogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Component
@@ -37,9 +39,21 @@ public class AspectLogAdvice  implements MethodInterceptor {
      */
     @Value("${aspect-log.max-span-time:10000}")
     public int aspectLogMaxSpanTime;
+    /**
+     * 不记录切面日志的实现类简单类名，逗号分隔，为空表示全部按原规则记录
+     */
+    @Value("${aspect-log.exclude-classes:}")
+    public String aspectLogExcludeClasses;
+
+    private static final Map<String, Boolean> EXCLUDE_CLASS_CACHE = new ConcurrentHashMap<>();
 
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
+
+        //排除的类直接放行，不记录入参/结果/超时日志
+        if (isExcludeClass(targetSimpleName(invocation))) {
+            return invocation.proceed();
+        }
 
         long start = System.currentTimeMillis();
         StringBuffer from = new StringBuffer();
@@ -74,5 +88,39 @@ public class AspectLogAdvice  implements MethodInterceptor {
         }
 
         return proceed;
+    }
+
+    /**
+     * 取目标类简单类名（去掉cglib/spring代理后缀）
+     */
+    private String targetSimpleName(MethodInvocation invocation) {
+        Object target = invocation.getThis();
+        if (target == null) {
+            return invocation.getMethod().getDeclaringClass().getSimpleName();
+        }
+        String simpleName = target.getClass().getSimpleName();
+        int index = simpleName.indexOf("$$");
+        return index > 0 ? simpleName.substring(0, index) : simpleName;
+    }
+
+    /**
+     * 是否排除切面日志，按类名缓存判断结果
+     */
+    private boolean isExcludeClass(String simpleName) {
+        Boolean cached = EXCLUDE_CLASS_CACHE.get(simpleName);
+        if (cached != null) {
+            return cached;
+        }
+        boolean exclude = false;
+        if (StringUtils.isNotBlank(aspectLogExcludeClasses)) {
+            for (String clazz : aspectLogExcludeClasses.split(",")) {
+                if (simpleName.equals(clazz.trim())) {
+                    exclude = true;
+                    break;
+                }
+            }
+        }
+        EXCLUDE_CLASS_CACHE.put(simpleName, exclude);
+        return exclude;
     }
 }
