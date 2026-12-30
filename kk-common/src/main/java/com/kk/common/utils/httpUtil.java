@@ -1,8 +1,9 @@
 package com.kk.common.utils;
 
 import com.alibaba.fastjson.JSONObject;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import org.springframework.http.*;
 import org.springframework.util.MultiValueMap;
@@ -24,8 +25,9 @@ import java.util.*;
  * @Author: kk
  * @Date: 2021/12/8 17:38
  */
-@Slf4j
 public class httpUtil {
+
+    private static final Logger logger = LogManager.getLogger(httpUtil.class);
 
     private final static int CONNECT_TIMEOUT = 60000; // in milliseconds
     private final static String DEFAULT_ENCODING = "UTF-8";
@@ -50,9 +52,7 @@ public class httpUtil {
             ResponseEntity<T> response = restTemplate.exchange(url,method, requestEntity, t);
             return response.getBody();
         } catch (Exception e) {
-            e.printStackTrace();
-            log.error("{}|{}", "httpRestRequest;Message", e.getMessage());
-            log.error("{}|{}", "httpRestRequest;StackTrace", e.getStackTrace());
+            LogUtil.error(logger, "httpUtil;httpRestRequest", "httpRestRequest异常 | url={} | message={} | stackTrace={}", url, e.getMessage(), ExceptionUtils.getStackTrace(e));
             return null;
         }
     }
@@ -88,9 +88,7 @@ public class httpUtil {
                 return response.body();
             }
         } catch (IOException | InterruptedException e) {
-            e.printStackTrace();
-            log.error("{}|{}", "doPut;Message", e.getMessage());
-            log.error("{}|{}", "doPut;StackTrace", ExceptionUtils.getStackTrace(e));
+            LogUtil.error(logger, "httpUtil;doPut", "doPut异常 | url={} | message={} | stackTrace={}", url, e.getMessage(), ExceptionUtils.getStackTrace(e));
             Thread.currentThread().interrupt();
         }
         return null;
@@ -127,9 +125,7 @@ public class httpUtil {
                 return response.body();
             }
         } catch (IOException | InterruptedException e) {
-            e.printStackTrace();
-            log.error("{}|{}", "doPost;Message", e.getMessage());
-            log.error("{}|{}", "doPost;StackTrace", ExceptionUtils.getStackTrace(e));
+            LogUtil.error(logger, "httpUtil;doPost", "doPost异常 | url={} | message={} | stackTrace={}", url, e.getMessage(), ExceptionUtils.getStackTrace(e));
             Thread.currentThread().interrupt();
         }
         return null;
@@ -156,9 +152,7 @@ public class httpUtil {
             ResponseEntity<T> response = restTemplate.exchange(url,method, requestEntity, t);
             return response.getBody();
         } catch (Exception e) {
-            e.printStackTrace();
-            log.error("{}|{}", "httpRestRequest;Message", e.getMessage());
-            log.error("{}|{}", "httpRestRequest;StackTrace", e.getStackTrace());
+            LogUtil.error(logger, "httpUtil;httpRestRequest", "httpRestRequest异常 | url={} | message={} | stackTrace={}", url, e.getMessage(), ExceptionUtils.getStackTrace(e));
             return null;
         }
     }

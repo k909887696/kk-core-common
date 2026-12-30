@@ -17,47 +17,8 @@ public class RetryTimeUtil {
             case 0:
                 result = 1;
                 break;
-            case 1:
-                result = 5;
-                break;
-            case 2:
-                result = 10;
-                break;
-            case 3:
-                result = 10;
-                break;
-            case 4:
-                result = 10;
-                break;
-            case 5:
-                result = 20;
-                break;
-            case 6:
-                result = 20;
-                break;
-            case 7:
-                result = 60;
-                break;
-            case 8:
-                result = 60;
-                break;
-            case 9:
-                result = 200;
-                break;
-            case 10:
-                result = 200;
-                break;
-            case 11:
-                result = 600;
-                break;
-            case 12:
-                result = 600;
-                break;
-            case 13:
-                result = 600;
-                break;
             default:
-                result = 1200;
+                result = 5;
                 break;
         }
         return result;
